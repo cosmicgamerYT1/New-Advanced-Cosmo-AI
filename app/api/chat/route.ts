@@ -2,25 +2,26 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-// Map friendly, user-facing model choices to real Anthropic model IDs.
-// Update these strings any time Anthropic ships new model versions.
+// Map friendly, user-facing model choices to real Gemini model IDs.
+// Google occasionally renames/retires models — check https://ai.google.dev/gemini-api/docs/models
+// if one of these ever stops working, and swap in the current name.
 const MODEL_MAP: Record<string, string> = {
-  balanced: "claude-sonnet-5",
-  capable: "claude-opus-4-8",
-  fast: "claude-haiku-4-5-20251001",
+  capable: "gemini-2.5-pro",
+  balanced: "gemini-2.5-flash",
+  fast: "gemini-2.5-flash-lite",
 };
 
 const SYSTEM_PROMPT = `You are Advanced Cosmo AI, a helpful, sharp, and friendly assistant built for a general audience.
 Be clear, direct, and genuinely useful. Use markdown formatting (headings, lists, code blocks) when it improves readability, but don't overdo it for short conversational replies. Think carefully about tricky questions before answering. Be honest when you're unsure rather than guessing confidently.`;
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
     return new Response(
       JSON.stringify({
         error:
-          "Server is missing ANTHROPIC_API_KEY. Add it in your Vercel project's Environment Variables settings, then redeploy.",
+          "Server is missing GEMINI_API_KEY. Get a free key at https://aistudio.google.com/apikey, add it in your Vercel project's Environment Variables settings, then redeploy.",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
@@ -50,38 +51,54 @@ export async function POST(req: NextRequest) {
 
   const resolvedModel = MODEL_MAP[model ?? "balanced"] ?? MODEL_MAP.balanced;
 
-  const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
+  // Gemini uses "model" instead of "assistant" for the AI turn, and a
+  // "contents" array of {role, parts:[{text}]} instead of Anthropic's format.
+  const contents = messages.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${resolvedModel}:streamGenerateContent?alt=sse`;
+
+  const geminiRes = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
+      "x-goog-api-key": apiKey,
     },
     body: JSON.stringify({
-      model: resolvedModel,
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      stream: true,
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents,
+      generationConfig: { maxOutputTokens: 4096 },
     }),
   });
 
-  if (!anthropicRes.ok || !anthropicRes.body) {
-    const errText = await anthropicRes.text().catch(() => "Unknown error");
-    return new Response(
-      JSON.stringify({ error: `Upstream API error: ${errText}` }),
-      { status: anthropicRes.status || 500, headers: { "Content-Type": "application/json" } }
-    );
+  if (!geminiRes.ok || !geminiRes.body) {
+    let message = `Upstream API error (${geminiRes.status})`;
+    try {
+      const errJson = await geminiRes.json();
+      message = errJson?.error?.message || message;
+    } catch {
+      // response wasn't JSON; keep default message
+    }
+    if (geminiRes.status === 429) {
+      message +=
+        " — you've hit Gemini's free-tier rate limit. Free tier allows only a handful of requests per minute; wait a bit and try again.";
+    }
+    return new Response(JSON.stringify({ error: message }), {
+      status: geminiRes.status || 500,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
-  // Transform Anthropic's SSE stream into a plain text stream of token deltas
+  // Transform Gemini's SSE stream into a plain text stream of token deltas
   // that the frontend can read incrementally.
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = anthropicRes.body!.getReader();
+      const reader = geminiRes.body!.getReader();
       let buffer = "";
 
       try {
@@ -102,15 +119,18 @@ export async function POST(req: NextRequest) {
 
             try {
               const evt = JSON.parse(jsonStr);
-              if (
-                evt.type === "content_block_delta" &&
-                evt.delta?.type === "text_delta"
-              ) {
-                controller.enqueue(encoder.encode(evt.delta.text));
+              const parts = evt?.candidates?.[0]?.content?.parts;
+              if (Array.isArray(parts)) {
+                for (const p of parts) {
+                  if (typeof p.text === "string" && p.text.length > 0) {
+                    controller.enqueue(encoder.encode(p.text));
+                  }
+                }
               }
-              if (evt.type === "error") {
+              const blockReason = evt?.promptFeedback?.blockReason;
+              if (blockReason) {
                 controller.enqueue(
-                  encoder.encode(`\n\n[Error: ${evt.error?.message ?? "unknown"}]`)
+                  encoder.encode(`\n\n[Response blocked: ${blockReason}]`)
                 );
               }
             } catch {
