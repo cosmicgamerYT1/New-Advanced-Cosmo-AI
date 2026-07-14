@@ -3,13 +3,16 @@ import { NextRequest } from "next/server";
 export const runtime = "edge";
 
 // Map friendly, user-facing model choices to real Groq model IDs.
-// "capable" uses Moonshot AI's Kimi K2 (0905), which benchmarks meaningfully
-// higher on coding tasks than gpt-oss-120b while still being free-tier.
-// Check https://console.groq.com/docs/models if any of these get retired.
+// IMPORTANT: Groq retires/renames models periodically (they emailed a
+// deprecation notice for kimi-k2-instruct-0905 in March 2026, and for
+// llama-3.3-70b-versatile / llama-3.1-8b-instant in June 2026). If you
+// ever see a "model does not exist" error, check
+// https://console.groq.com/docs/models for the current list and swap
+// the ID below — the rest of the code doesn't need to change.
 const MODEL_MAP: Record<string, string> = {
-  capable: "moonshotai/kimi-k2-instruct-0905",
-  balanced: "llama-3.3-70b-versatile",
-  fast: "llama-3.1-8b-instant",
+  capable: "openai/gpt-oss-120b",
+  balanced: "qwen/qwen3.6-27b",
+  fast: "openai/gpt-oss-20b",
 };
 
 const SYSTEM_PROMPT = `You are Advanced Cosmo AI, a helpful, sharp, and friendly assistant built for a general audience.

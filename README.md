@@ -4,10 +4,12 @@ A Claude-style AI chat app with a dark cosmic theme, built with Next.js, ready t
 
 - Sidebar with conversation history (saved in the browser)
 - Streaming responses, markdown + code formatting
-- Model picker (Cosmo Galaxy / Nebula / Nova — mapped to Groq's Kimi K2 / Llama 3.3 70B / Llama 3.1 8B models)
+- Model picker (Cosmo Galaxy / Nebula / Nova — mapped to Groq's GPT-OSS 120B / Qwen3.6 27B / GPT-OSS 20B models)
 - No API key prompt for visitors — the key lives securely on the server
 
 ## What's new in this latest update
+
+**0. Fixed a broken model** — Groq deprecated Kimi K2 back in March 2026 (it now returns a "model does not exist" error), and separately deprecated Llama 3.3 70B and Llama 3.1 8B in June 2026. All three model slots now point to Groq's current recommended replacements: `openai/gpt-oss-120b` (capable), `qwen/qwen3.6-27b` (balanced), `openai/gpt-oss-20b` (fast). If you ever see a "model does not exist" error again, it means Groq retired one of these too — check https://console.groq.com/docs/models and swap the ID in `MODEL_MAP`.
 
 **1. Fixed typing lag** — every keystroke was re-rendering and re-parsing the entire chat history (markdown + syntax highlighting for every message), because the message list wasn't memoized. `MessageBubble` is now wrapped in `React.memo`, so typing in the input box no longer touches the message list at all.
 
@@ -82,7 +84,7 @@ with no key prompt in the UI, and no billing required.
 If your site gets a lot of traffic in a short window, you may see a
 rate-limit error. Options if that happens:
 - Wait a minute and try again (limits reset quickly)
-- Switch the default model to `fast` (`llama-3.1-8b-instant`) in
+- Switch the default model to `fast` (`openai/gpt-oss-20b`) in
   `app/api/chat/route.ts`, which tends to have the most generous free quota
 - Eventually upgrade to Groq's paid Developer tier, which is inexpensive
   per token compared to most providers
