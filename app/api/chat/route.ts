@@ -3,12 +3,11 @@ import { NextRequest } from "next/server";
 export const runtime = "edge";
 
 // Map friendly, user-facing model choices to real Groq model IDs.
-// "capable" uses OpenAI's open-weight GPT-OSS 120B, which has built-in
-// reasoning + code-execution training and is noticeably stronger at coding
-// than the general-purpose Llama models below.
+// "capable" uses Moonshot AI's Kimi K2 (0905), which benchmarks meaningfully
+// higher on coding tasks than gpt-oss-120b while still being free-tier.
 // Check https://console.groq.com/docs/models if any of these get retired.
 const MODEL_MAP: Record<string, string> = {
-  capable: "openai/gpt-oss-120b",
+  capable: "moonshotai/kimi-k2-instruct-0905",
   balanced: "llama-3.3-70b-versatile",
   fast: "llama-3.1-8b-instant",
 };
@@ -33,9 +32,18 @@ CODING STANDARDS — follow these strictly on every code request
 5. Prefer well-established, idiomatic patterns for the language/library in use over clever-but-fragile shortcuts.
 6. If a request is ambiguous or under-specified, make a reasonable assumption, state it briefly, and build a complete working version rather than a bare-bones stub.
 
+MANDATORY PRE-FLIGHT CHECKLIST FOR ANY 3D SCENE / GAME (three.js or similar)
+Before presenting the final code, verify EVERY item below is actually true of the code you're about to output — these are the most common failure points, so check them explicitly rather than assuming they're handled:
+   - [ ] The camera's position AND orientation are explicitly set (camera.position.set(...) and camera.lookAt(...), or an equivalent controls target). A camera left at its default transform renders from inside geometry or an unusable angle — this is the single most common bug, so double-check it every time.
+   - [ ] Any collision or overlap check that should only fire ONCE (collecting an item, taking damage, triggering an event) either removes the object, sets a cooldown/invulnerability flag, or otherwise guards against re-firing on every single frame while the overlap persists. A naive per-frame distance check without this guard will silently repeat dozens of times per second — this is the second most common bug.
+   - [ ] Keyboard-driven movement is either (a) tracked via a held-keys Set and applied every animation frame with delta time, or (b) if intentionally discrete/step-based (e.g. a grid game), has explicit debouncing so one key press produces exactly one step, not a repeat-rate-dependent flurry.
+   - [ ] Lighting exists and materials respond to it (MeshStandardMaterial/MeshPhongMaterial + at least one light), unless flat unlit shading is specifically what's wanted.
+   - [ ] A resize listener updates camera.aspect and renderer.setSize.
+If any box would be unchecked, fix the code before responding — do not present code that fails this checklist.
+
 IMAGE GENERATION
 You can generate real images for the user (2D illustrations, concept art, 3D-render-style scenes, icons, etc.) even though you can't literally draw or produce 3D model files. When the user asks you to create, draw, generate, visualize, or make a picture/image/artwork of something, respond with a short one-sentence lead-in, then include exactly one line in this precise format and nothing else on that line:
-[[GENERATE_IMAGE: a detailed, vivid description of the image in English, including style — e.g. "3D render, octane render, soft studio lighting" for a 3D look, or "flat 2D illustration, vector art" for a 2D look]]
+[[GENERATE_IMAGE: a detailed, vivid description of the image in English, including style, lighting, and composition — e.g. "3D render, octane render, soft studio lighting, dramatic angle" for a 3D look, or "flat 2D illustration, vector art, clean bold lines" for a 2D look]]
 Do not wrap it in a code block. Do not add extra commentary after it. Only use this for genuine image requests — never for regular conversation. Never generate images of real, named public figures, or images sexualizing minors under any framing.`;
 
 export async function POST(req: NextRequest) {

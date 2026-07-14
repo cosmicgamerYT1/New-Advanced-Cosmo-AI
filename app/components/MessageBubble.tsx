@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -27,9 +27,16 @@ function preprocessContent(content: string, messageId: string): string {
   return content.replace(IMAGE_MARKER, (_match, promptRaw: string) => {
     const prompt = promptRaw.trim();
     const seed = hashSeed(messageId + prompt);
+    const params = new URLSearchParams({
+      model: "flux",
+      width: "1024",
+      height: "1024",
+      seed: String(seed),
+      safe: "nsfw", // filters sexual/violent content server-side
+    });
     const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
       prompt
-    )}?width=1024&height=1024&seed=${seed}&nologo=true`;
+    )}?${params.toString()}`;
     return `![${prompt.replace(/[\[\]]/g, "")}](${url})`;
   });
 }
@@ -124,7 +131,7 @@ function GeneratedImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-export default function MessageBubble({
+function MessageBubble({
   message,
   isStreaming,
 }: {
@@ -226,3 +233,5 @@ export default function MessageBubble({
     </div>
   );
 }
+
+export default memo(MessageBubble);
