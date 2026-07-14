@@ -28,9 +28,11 @@ export default function Sidebar({
       <div className="flex items-center justify-between px-3 py-3">
         {!collapsed && (
           <div className="flex items-center gap-2 px-1">
-            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cosmo-accent to-cosmo-glow flex items-center justify-center text-white font-semibold text-sm shadow-[0_0_12px_rgba(79,142,247,0.55)]">
-              C
-            </div>
+            <img
+              src="/cosmo-avatar.png"
+              alt="Advanced Cosmo AI"
+              className="w-7 h-7 rounded-full object-cover shadow-[0_0_12px_rgba(79,142,247,0.55)]"
+            />
             <span className="font-semibold text-[15px] tracking-tight">
               Advanced Cosmo AI
             </span>

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { ModelChoice } from "../lib/types";
 
 const OPTIONS: { id: ModelChoice; label: string; desc: string }[] = [
-  { id: "capable", label: "Cosmo Opus", desc: "Most capable — best for complex tasks" },
+  { id: "capable", label: "Cosmo Opus", desc: "Strongest reasoning & coding — default" },
   { id: "balanced", label: "Cosmo Sonnet", desc: "Balanced — smart and fast" },
   { id: "fast", label: "Cosmo Haiku", desc: "Fastest — quick answers" },
 ];

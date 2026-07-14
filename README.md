@@ -7,7 +7,19 @@ A Claude-style AI chat app with a dark cosmic theme, built with Next.js, ready t
 - Model picker (Cosmo Opus / Sonnet / Haiku — mapped to Groq's Llama 3.3 70B / Llama 3.1 8B models)
 - No API key prompt for visitors — the key lives securely on the server
 
-## Why Groq instead of Claude or Gemini?
+## What's new in this update
+
+**1. Custom avatar** — the AI's logo/avatar throughout the app (sidebar, chat bubbles, welcome screen) now uses your own image at `public/cosmo-avatar.png`. Swap that file for a different image any time; no code changes needed.
+
+**2. Much better coding** — two changes:
+   - The default model is now `openai/gpt-oss-120b` (OpenAI's open-weight model, trained with reasoning + code execution) instead of a general Llama model, specifically because it's stronger at code.
+   - The system prompt now enforces real engineering discipline for anything interactive: per-frame movement using held-key tracking and delta time (not raw `keydown` events), camera-relative controls, lit materials with actual lights, pointer-lock mouse-look, resize handling, collision/bounds, and an actual win/lose or scoring objective — not just a floating demo.
+   - Code blocks in the chat now render with real syntax highlighting and a one-click **Copy** button, instead of plain monospace text.
+
+**3. Free AI image generation — no extra API key needed** — when you ask Cosmo to "draw," "generate," or "create an image of" something, it now actually produces one. This uses [Pollinations.ai](https://pollinations.ai), a public image-generation service that's free and requires no API key or account at all. The AI decides on its own when to generate an image and writes a prompt for it; the frontend turns that into a real picture inline in the chat.
+   - This produces genuine 2D illustrations and 3D-render-*styled* images (rendered scenes that look three-dimensional). It does **not** produce literal 3D model files (.glb/.obj) you could import into a game engine — that's a meaningfully different, more specialized capability. If you ever want actual exportable 3D assets, that requires a separate paid API (e.g. Meshy or similar) and is a bigger addition — let me know if you want to go that route later.
+
+
 
 Anthropic's Claude API is billed per use with no free tier — if your credit
 runs out, it stops working. Google's Gemini API has a free tier, but some

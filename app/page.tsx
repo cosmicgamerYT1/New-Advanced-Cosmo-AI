@@ -18,7 +18,7 @@ export default function Home() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const [model, setModel] = useState<ModelChoice>("balanced");
+  const [model, setModel] = useState<ModelChoice>("capable");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -197,9 +197,11 @@ export default function Home() {
         <div className="flex-1 overflow-y-auto">
           {!activeConversation || activeConversation.messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center px-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cosmo-accent to-cosmo-glow flex items-center justify-center text-white text-2xl font-semibold mb-5 shadow-[0_0_30px_rgba(79,142,247,0.45)]">
-                C
-              </div>
+              <img
+                src="/cosmo-avatar.png"
+                alt="Advanced Cosmo AI"
+                className="w-16 h-16 rounded-2xl object-cover mb-5 shadow-[0_0_30px_rgba(79,142,247,0.45)]"
+              />
               <h1 className="text-3xl font-semibold mb-2 text-center bg-gradient-to-r from-white via-[#cfe0ff] to-[#b7aefc] bg-clip-text text-transparent">
                 Welcome to Advanced Cosmo AI
               </h1>
