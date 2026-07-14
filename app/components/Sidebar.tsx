@@ -21,14 +21,14 @@ export default function Sidebar({
 }) {
   return (
     <div
-      className={`h-full flex flex-col bg-cosmo-sidebar border-r border-cosmo-border transition-all duration-200 ${
+      className={`h-full flex flex-col bg-cosmo-sidebar/80 backdrop-blur-xl border-r border-cosmo-border transition-all duration-200 ${
         collapsed ? "w-[64px]" : "w-[280px]"
       }`}
     >
       <div className="flex items-center justify-between px-3 py-3">
         {!collapsed && (
           <div className="flex items-center gap-2 px-1">
-            <div className="w-7 h-7 rounded-full bg-cosmo-accent flex items-center justify-center text-white font-semibold text-sm">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cosmo-accent to-cosmo-glow flex items-center justify-center text-white font-semibold text-sm shadow-[0_0_12px_rgba(79,142,247,0.55)]">
               C
             </div>
             <span className="font-semibold text-[15px] tracking-tight">
@@ -55,7 +55,7 @@ export default function Sidebar({
       <div className="px-3 mt-1">
         <button
           onClick={onNewChat}
-          className={`w-full flex items-center gap-2 rounded-lg border border-cosmo-border bg-cosmo-bg hover:bg-white transition-colors text-sm font-medium py-2.5 ${
+          className={`w-full flex items-center gap-2 rounded-lg border border-cosmo-border bg-cosmo-bg/60 hover:bg-cosmo-border/50 hover:border-cosmo-accent/50 transition-colors text-sm font-medium py-2.5 ${
             collapsed ? "justify-center px-0" : "px-3"
           }`}
         >
@@ -119,7 +119,7 @@ export default function Sidebar({
       {!collapsed && (
         <div className="px-3 py-3 border-t border-cosmo-border">
           <div className="flex items-center gap-2 px-1.5 py-1.5 rounded-md hover:bg-cosmo-border/60 cursor-default">
-            <div className="w-7 h-7 rounded-full bg-cosmo-text text-cosmo-bg flex items-center justify-center text-xs font-semibold">
+            <div className="w-7 h-7 rounded-full bg-cosmo-accent/25 text-cosmo-accent flex items-center justify-center text-xs font-semibold border border-cosmo-accent/40">
               U
             </div>
             <span className="text-sm text-cosmo-subtext">Your account</span>

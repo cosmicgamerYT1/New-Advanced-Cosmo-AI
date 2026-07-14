@@ -14,7 +14,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="bg-cosmo-bg text-cosmo-text antialiased">
-        {children}
+        <div className="cosmo-space" aria-hidden="true" />
+        <div className="relative z-10">{children}</div>
       </body>
     </html>
   );

@@ -189,18 +189,18 @@ export default function Home() {
         onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
       />
 
-      <div className="flex-1 flex flex-col h-full bg-cosmo-bg">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-cosmo-border/70">
+      <div className="flex-1 flex flex-col h-full bg-transparent">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-cosmo-border/60 backdrop-blur-sm">
           <ModelSelector value={model} onChange={setModel} />
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {!activeConversation || activeConversation.messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center px-4">
-              <div className="w-14 h-14 rounded-2xl bg-cosmo-accent flex items-center justify-center text-white text-2xl font-semibold mb-5">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cosmo-accent to-cosmo-glow flex items-center justify-center text-white text-2xl font-semibold mb-5 shadow-[0_0_30px_rgba(79,142,247,0.45)]">
                 C
               </div>
-              <h1 className="text-2xl font-semibold mb-2 text-center">
+              <h1 className="text-3xl font-semibold mb-2 text-center bg-gradient-to-r from-white via-[#cfe0ff] to-[#b7aefc] bg-clip-text text-transparent">
                 Welcome to Advanced Cosmo AI
               </h1>
               <p className="text-cosmo-subtext text-center max-w-md mb-6">
@@ -226,7 +226,7 @@ export default function Home() {
                 />
               ))}
               {error && (
-                <div className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2 max-w-[720px]">
+                <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 max-w-[720px]">
                   {error}
                 </div>
               )}
