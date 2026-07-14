@@ -2,26 +2,26 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-// Map friendly, user-facing model choices to real Gemini model IDs.
-// Google occasionally renames/retires models — check https://ai.google.dev/gemini-api/docs/models
+// Map friendly, user-facing model choices to real Groq model IDs.
+// Groq occasionally retires older open models — check https://console.groq.com/docs/models
 // if one of these ever stops working, and swap in the current name.
 const MODEL_MAP: Record<string, string> = {
-  capable: "gemini-2.5-pro",
-  balanced: "gemini-2.5-flash",
-  fast: "gemini-2.5-flash-lite",
+  capable: "llama-3.3-70b-versatile",
+  balanced: "llama-3.3-70b-versatile",
+  fast: "llama-3.1-8b-instant",
 };
 
 const SYSTEM_PROMPT = `You are Advanced Cosmo AI, a helpful, sharp, and friendly assistant built for a general audience.
 Be clear, direct, and genuinely useful. Use markdown formatting (headings, lists, code blocks) when it improves readability, but don't overdo it for short conversational replies. Think carefully about tricky questions before answering. Be honest when you're unsure rather than guessing confidently.`;
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
 
   if (!apiKey) {
     return new Response(
       JSON.stringify({
         error:
-          "Server is missing GEMINI_API_KEY. Get a free key at https://aistudio.google.com/apikey, add it in your Vercel project's Environment Variables settings, then redeploy.",
+          "Server is missing GROQ_API_KEY. Get a free key at https://console.groq.com/keys, add it in your Vercel project's Environment Variables settings, then redeploy.",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
@@ -51,54 +51,53 @@ export async function POST(req: NextRequest) {
 
   const resolvedModel = MODEL_MAP[model ?? "balanced"] ?? MODEL_MAP.balanced;
 
-  // Gemini uses "model" instead of "assistant" for the AI turn, and a
-  // "contents" array of {role, parts:[{text}]} instead of Anthropic's format.
-  const contents = messages.map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: [{ text: m.content }],
-  }));
+  // Groq's API is OpenAI-compatible: a flat "messages" array including a
+  // "system" role entry, rather than Anthropic/Gemini's separate system field.
+  const groqMessages = [
+    { role: "system", content: SYSTEM_PROMPT },
+    ...messages.map((m) => ({ role: m.role, content: m.content })),
+  ];
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${resolvedModel}:streamGenerateContent?alt=sse`;
-
-  const geminiRes = await fetch(url, {
+  const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents,
-      generationConfig: { maxOutputTokens: 4096 },
+      model: resolvedModel,
+      messages: groqMessages,
+      stream: true,
+      max_tokens: 4096,
     }),
   });
 
-  if (!geminiRes.ok || !geminiRes.body) {
-    let message = `Upstream API error (${geminiRes.status})`;
+  if (!groqRes.ok || !groqRes.body) {
+    let message = `Upstream API error (${groqRes.status})`;
     try {
-      const errJson = await geminiRes.json();
+      const errJson = await groqRes.json();
       message = errJson?.error?.message || message;
     } catch {
       // response wasn't JSON; keep default message
     }
-    if (geminiRes.status === 429) {
+    if (groqRes.status === 429) {
       message +=
-        " — you've hit Gemini's free-tier rate limit. Free tier allows only a handful of requests per minute; wait a bit and try again.";
+        " — you've hit Groq's free-tier rate limit. Wait a bit and try again.";
     }
     return new Response(JSON.stringify({ error: message }), {
-      status: geminiRes.status || 500,
+      status: groqRes.status || 500,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // Transform Gemini's SSE stream into a plain text stream of token deltas
-  // that the frontend can read incrementally.
+  // Groq streams standard OpenAI-format SSE: lines like
+  // `data: {"choices":[{"delta":{"content":"..."}}]}` ending with `data: [DONE]`.
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = geminiRes.body!.getReader();
+      const reader = groqRes.body!.getReader();
       let buffer = "";
 
       try {
@@ -119,19 +118,9 @@ export async function POST(req: NextRequest) {
 
             try {
               const evt = JSON.parse(jsonStr);
-              const parts = evt?.candidates?.[0]?.content?.parts;
-              if (Array.isArray(parts)) {
-                for (const p of parts) {
-                  if (typeof p.text === "string" && p.text.length > 0) {
-                    controller.enqueue(encoder.encode(p.text));
-                  }
-                }
-              }
-              const blockReason = evt?.promptFeedback?.blockReason;
-              if (blockReason) {
-                controller.enqueue(
-                  encoder.encode(`\n\n[Response blocked: ${blockReason}]`)
-                );
+              const delta = evt?.choices?.[0]?.delta?.content;
+              if (typeof delta === "string" && delta.length > 0) {
+                controller.enqueue(encoder.encode(delta));
               }
             } catch {
               // Ignore malformed SSE fragments

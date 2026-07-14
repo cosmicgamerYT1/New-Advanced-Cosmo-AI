@@ -1,45 +1,49 @@
 # Advanced Cosmo AI
 
-A Claude-style AI chat app with a dark cosmic theme, built with Next.js, ready to deploy on Vercel — powered by **Google's Gemini API, on its genuinely free tier** (no credit card required).
+A Claude-style AI chat app with a dark cosmic theme, built with Next.js, ready to deploy on Vercel — powered by **Groq's API, on its genuinely free, no-credit-card tier**.
 
 - Sidebar with conversation history (saved in the browser)
 - Streaming responses, markdown + code formatting
-- Model picker (Cosmo Opus / Sonnet / Haiku — mapped to Gemini 2.5 Pro / Flash / Flash-Lite)
+- Model picker (Cosmo Opus / Sonnet / Haiku — mapped to Groq's Llama 3.3 70B / Llama 3.1 8B models)
 - No API key prompt for visitors — the key lives securely on the server
 
-## Why Gemini instead of Claude's API?
+## Why Groq instead of Claude or Gemini?
 
-Anthropic's Claude API is billed per use — there's no free tier, so if your
-account credit runs out, it stops working until you add funds. Google's
-Gemini API currently offers real, production-grade models on a free tier
-that doesn't require a credit card at all. The tradeoff: the free tier has
-fairly tight rate limits (roughly 10–15 requests per minute and a few
-hundred to a thousand per day, depending on the model), so if you get
-"rate limit" errors under heavy use, that's why. Google could change these
-terms at any time — check https://ai.google.dev/gemini-api/docs/pricing
-for the current state before relying on this long-term.
+Anthropic's Claude API is billed per use with no free tier — if your credit
+runs out, it stops working. Google's Gemini API has a free tier, but some
+people run into account/region hiccups just trying to reach the key-creation
+page. Groq's signup is generally the smoothest of the three: email, Google,
+or GitHub login, no credit card, and you're making real API calls within
+minutes. It runs real open-weight models (Meta's Llama 3.3 70B, etc.) —
+not as "smart" on paper as Claude's frontier models, but genuinely capable
+and very fast, and it costs nothing on the free tier.
+
+The tradeoff: free-tier rate limits (roughly 30 requests/minute and a daily
+cap that varies by model). That's generous for personal use, but Groq could
+change these terms — check https://console.groq.com/docs/rate-limits for
+the current numbers before relying on this long-term.
 
 ## How it works
 
-Your site's frontend never talks to Google directly and never asks anyone
+Your site's frontend never talks to Groq directly and never asks anyone
 for a key. Instead, the browser calls your own `/api/chat` route, and that
-server-side route calls the Gemini API using a key stored as an
+server-side route calls the Groq API using a key stored as an
 **environment variable**. This is the standard, secure way to do this —
 the key never reaches the browser or gets bundled into your site's code.
 
-## 1. Get a free Gemini API key
+## 1. Get a free Groq API key
 
-1. Go to https://aistudio.google.com/apikey
-2. Sign in with a Google account
-3. Click **Create API key** — no credit card needed
-4. Copy the key (it looks like `AIza...`)
+1. Go to https://console.groq.com/keys
+2. Sign up with your email, or log in with Google or GitHub — no credit card
+3. Click **Create API Key**, give it any name
+4. Copy the key immediately (it's shown only once, looks like `gsk_...`)
 
 ## 2. Run locally (optional)
 
 ```bash
 npm install
 cp .env.example .env.local
-# edit .env.local and paste your real key after GEMINI_API_KEY=
+# edit .env.local and paste your real key after GROQ_API_KEY=
 npm run dev
 ```
 
@@ -51,8 +55,8 @@ Visit http://localhost:3000.
 2. Go to https://vercel.com/new and import the repo.
 3. Before your first deploy finishes (or any time after), go to your
    **Project → Settings → Environment Variables** and add:
-   - Name: `GEMINI_API_KEY`
-   - Value: your free Gemini API key
+   - Name: `GROQ_API_KEY`
+   - Value: your free Groq API key
    - Environment: Production (and Preview/Development if you want)
 4. Click **Deploy** (or **Redeploy** if you added the variable after deploying).
 
@@ -61,20 +65,19 @@ with no key prompt in the UI, and no billing required.
 
 ## If you hit rate-limit errors
 
-The free tier is limited in how many requests per minute/day it allows.
-If your site gets a lot of traffic, you may see errors during busy moments.
-Options if that happens:
+If your site gets a lot of traffic in a short window, you may see a
+rate-limit error. Options if that happens:
 - Wait a minute and try again (limits reset quickly)
-- Switch the default model to `fast` (`gemini-2.5-flash-lite`) in
+- Switch the default model to `fast` (`llama-3.1-8b-instant`) in
   `app/api/chat/route.ts`, which tends to have the most generous free quota
-- Eventually enable billing on the Google Cloud project — Gemini's paid
-  rates are typically much cheaper than Claude's for comparable models
+- Eventually upgrade to Groq's paid Developer tier, which is inexpensive
+  per token compared to most providers
 
 ## Changing the models
 
 Model IDs are set in `app/api/chat/route.ts` in the `MODEL_MAP` object.
-Google periodically renames or retires model versions — check
-https://ai.google.dev/gemini-api/docs/models if one stops working.
+Check https://console.groq.com/docs/models for the current list if one
+of these ever stops working.
 
 ## Customizing
 
