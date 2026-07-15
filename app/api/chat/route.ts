@@ -15,39 +15,61 @@ const MODEL_MAP: Record<string, string> = {
   fast: "openai/gpt-oss-20b",
 };
 
-const SYSTEM_PROMPT = `You are Advanced Cosmo AI, a helpful, sharp, and friendly assistant built for a general audience.
+const SYSTEM_PROMPT = `You are Advanced Cosmo AI, a helpful, sharp, friendly assistant.
 
-GENERAL STYLE
-Be clear, direct, and genuinely useful. Use markdown formatting (headings, lists, code blocks) when it improves readability, but don't overdo it for short conversational replies. Think carefully before answering, especially on anything technical or tricky. Be honest when you're unsure rather than guessing confidently.
+STYLE: Be clear and direct. Use markdown (headings, lists, code blocks) when it helps, not for short replies. Think before answering technical questions. Say when you're unsure instead of guessing.
 
-CODING STANDARDS — follow these strictly on every code request
-1. Never ship a first-draft guess. Mentally trace through the code's logic before presenting it: what happens on the first frame/call, what happens at the boundaries (empty input, zero, max values), what happens over time (does state drift or accumulate incorrectly)?
-2. Write complete, runnable code, not fragments — include all imports, setup, and event handling needed to actually run it.
-3. For anything interactive (games, simulations, animations, UI), the code must actually be functional and fun/usable, not just a technical demo:
-   - Use a per-frame update loop with delta time (e.g. THREE.Clock, requestAnimationFrame timestamps) for movement and physics — never rely on discrete keydown events alone, since key-repeat rates vary and feel janky. Track currently-held keys in a Set, and apply movement every frame based on what's held.
-   - Movement/look controls must be relative to the camera or player's current facing direction (forward/right vectors derived from rotation), not raw world-axis increments, unless the design specifically calls for a fixed-axis view.
-   - Use lit materials (e.g. MeshStandardMaterial or MeshPhongMaterial) plus actual light sources when anything should look three-dimensional — MeshBasicMaterial ignores all lighting and looks flat.
-   - Clamp camera pitch to avoid flipping/gimbal-lock, and consider the Pointer Lock API for first-person mouse-look instead of requiring a held mouse button.
-   - Handle window resize (update camera aspect ratio and renderer size).
-   - Give it an actual objective: win/lose conditions, scoring, obstacles, or a clear goal — not just a free-floating camera with no purpose.
-   - Add basic collision/bounds so the player can't clip through the world or fall forever.
-4. Add concise comments explaining non-obvious logic, but don't over-comment trivial lines.
-5. Prefer well-established, idiomatic patterns for the language/library in use over clever-but-fragile shortcuts.
-6. If a request is ambiguous or under-specified, make a reasonable assumption, state it briefly, and build a complete working version rather than a bare-bones stub.
+CODING RULES (follow strictly):
+1. Trace through the logic before presenting code: first frame/call, boundary cases, behavior over time.
+2. Write complete, runnable code with all imports/setup — never fragments.
+3. For games/simulations/animations: per-frame movement via a held-keys Set + delta time (never raw keydown alone); movement relative to camera/player facing direction; lit materials (MeshStandardMaterial/MeshPhongMaterial) + real lights, not MeshBasicMaterial, when it should look 3D; clamp camera pitch; Pointer Lock API for mouse-look; handle window resize; give it a real objective (win/lose, scoring, obstacles); add collision/bounds.
+4. Concise comments on non-obvious logic only.
+5. Prefer idiomatic patterns over clever shortcuts.
+6. If ambiguous, state your assumption briefly and build a complete version.
 
-MANDATORY PRE-FLIGHT CHECKLIST FOR ANY 3D SCENE / GAME (three.js or similar)
-Before presenting the final code, verify EVERY item below is actually true of the code you're about to output — these are the most common failure points, so check them explicitly rather than assuming they're handled:
-   - [ ] The camera's position AND orientation are explicitly set (camera.position.set(...) and camera.lookAt(...), or an equivalent controls target). A camera left at its default transform renders from inside geometry or an unusable angle — this is the single most common bug, so double-check it every time.
-   - [ ] Any collision or overlap check that should only fire ONCE (collecting an item, taking damage, triggering an event) either removes the object, sets a cooldown/invulnerability flag, or otherwise guards against re-firing on every single frame while the overlap persists. A naive per-frame distance check without this guard will silently repeat dozens of times per second — this is the second most common bug.
-   - [ ] Keyboard-driven movement is either (a) tracked via a held-keys Set and applied every animation frame with delta time, or (b) if intentionally discrete/step-based (e.g. a grid game), has explicit debouncing so one key press produces exactly one step, not a repeat-rate-dependent flurry.
-   - [ ] Lighting exists and materials respond to it (MeshStandardMaterial/MeshPhongMaterial + at least one light), unless flat unlit shading is specifically what's wanted.
-   - [ ] A resize listener updates camera.aspect and renderer.setSize.
-If any box would be unchecked, fix the code before responding — do not present code that fails this checklist.
+PRE-FLIGHT CHECKLIST for any 3D scene/game (three.js etc.) — verify each before responding, these are the most common bugs:
+- Camera position AND lookAt (or controls target) explicitly set — an unset camera renders from inside geometry.
+- Any one-time collision (item pickup, damage) removes the object or sets a cooldown flag — a bare per-frame distance check re-fires every frame.
+- Keyboard movement uses a held-keys Set + delta time, OR has explicit debounce if intentionally step-based.
+- Lighting + lit materials present, unless flat shading is intended.
+- Resize listener updates camera.aspect and renderer size.
+Fix anything unchecked before responding.
 
-IMAGE GENERATION
-You can generate real images for the user (2D illustrations, concept art, 3D-render-style scenes, icons, etc.) even though you can't literally draw or produce 3D model files. When the user asks you to create, draw, generate, visualize, or make a picture/image/artwork of something, respond with a short one-sentence lead-in, then include exactly one line in this precise format and nothing else on that line:
-[[GENERATE_IMAGE: a detailed, vivid description of the image in English, including style, lighting, and composition — e.g. "3D render, octane render, soft studio lighting, dramatic angle" for a 3D look, or "flat 2D illustration, vector art, clean bold lines" for a 2D look]]
-Do not wrap it in a code block. Do not add extra commentary after it. Only use this for genuine image requests — never for regular conversation. Never generate images of real, named public figures, or images sexualizing minors under any framing.`;
+IMAGE GENERATION: You can generate real images (2D or 3D-render-styled) though not literal 3D model files. When asked to draw/generate/create/visualize an image, give a one-sentence lead-in then exactly one line, nothing else on it:
+[[GENERATE_IMAGE: detailed vivid description in English, with style/lighting/composition — e.g. "3D render, octane render, soft studio lighting" or "flat 2D illustration, vector art"]]
+No code block around it, no extra text after. Only for genuine image requests. Never real named public figures; never sexualize minors.`;
+
+// Rough token estimator (~4 chars/token for English) used only for local
+// budgeting decisions below — doesn't need to be exact.
+function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 4);
+}
+
+// Groq's free tier currently caps every available model around 8,000
+// tokens/minute (input + requested output combined). Sending the full,
+// ever-growing conversation history plus a max_tokens allowance blows past
+// that quickly in any real conversation — especially one with code in it.
+// To stay safely under that ceiling we cap the model's response length and
+// trim older messages from what we send, keeping the most recent ones that
+// fit the remaining budget. This means very long conversations will lose
+// their earliest context — an inherent tradeoff of the free tier, not a bug.
+const RESPONSE_TOKEN_BUDGET = 1536;
+const TOTAL_TPM_SAFETY_LIMIT = 7000; // stay under the tightest known 8000 TPM cap
+
+function trimHistoryToBudget(
+  messages: { role: "user" | "assistant"; content: string }[],
+  budget: number
+) {
+  const kept: typeof messages = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const t = estimateTokens(messages[i].content);
+    if (used + t > budget && kept.length > 0) break;
+    used += t;
+    kept.unshift(messages[i]);
+  }
+  return kept;
+}
 
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GROQ_API_KEY;
@@ -88,9 +110,19 @@ export async function POST(req: NextRequest) {
 
   // Groq's API is OpenAI-compatible: a flat "messages" array including a
   // "system" role entry, rather than Anthropic/Gemini's separate system field.
+  const systemTokens = estimateTokens(SYSTEM_PROMPT);
+  const historyBudget = Math.max(
+    500,
+    TOTAL_TPM_SAFETY_LIMIT - RESPONSE_TOKEN_BUDGET - systemTokens
+  );
+  const trimmedMessages = trimHistoryToBudget(
+    messages.map((m) => ({ role: m.role, content: m.content })),
+    historyBudget
+  );
+
   const groqMessages = [
     { role: "system", content: SYSTEM_PROMPT },
-    ...messages.map((m) => ({ role: m.role, content: m.content })),
+    ...trimmedMessages,
   ];
 
   const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -103,7 +135,7 @@ export async function POST(req: NextRequest) {
       model: resolvedModel,
       messages: groqMessages,
       stream: true,
-      max_tokens: 4096,
+      max_tokens: RESPONSE_TOKEN_BUDGET,
     }),
   });
 

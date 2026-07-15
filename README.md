@@ -9,7 +9,14 @@ A Claude-style AI chat app with a dark cosmic theme, built with Next.js, ready t
 
 ## What's new in this latest update
 
-**0. Fixed a broken model** — Groq deprecated Kimi K2 back in March 2026 (it now returns a "model does not exist" error), and separately deprecated Llama 3.3 70B and Llama 3.1 8B in June 2026. All three model slots now point to Groq's current recommended replacements: `openai/gpt-oss-120b` (capable), `qwen/qwen3.6-27b` (balanced), `openai/gpt-oss-20b` (fast). If you ever see a "model does not exist" error again, it means Groq retired one of these too — check https://console.groq.com/docs/models and swap the ID in `MODEL_MAP`.
+**0. Fixed "Request too large" / TPM errors** — all of Groq's current free-tier models cap out around 8,000 tokens/minute (input + response combined), and the app was sending the *entire* growing conversation history plus a 4096-token response allowance every single message with no limit. In any real conversation — especially one involving code — that blows past 8,000 fast. Fixed by:
+   - Capping the model's response length to 1,536 tokens.
+   - Automatically trimming older messages from what gets sent to the API once the conversation grows past what fits in the remaining budget, keeping the most recent messages.
+   - Tightening the system prompt's wording to reduce its fixed token cost.
+   
+   **Honest tradeoff:** in a long conversation, the AI will eventually "forget" the earliest messages, since they get dropped to stay under the free-tier limit. This is a real constraint of running on a free API, not a bug — if you need long-context memory, that requires a paid tier with a higher TPM allowance.
+
+**0.5. Fixed a broken model** — Groq deprecated Kimi K2 back in March 2026 (it now returns a "model does not exist" error), and separately deprecated Llama 3.3 70B and Llama 3.1 8B in June 2026. All three model slots now point to Groq's current recommended replacements: `openai/gpt-oss-120b` (capable), `qwen/qwen3.6-27b` (balanced), `openai/gpt-oss-20b` (fast). If you ever see a "model does not exist" error again, it means Groq retired one of these too — check https://console.groq.com/docs/models and swap the ID in `MODEL_MAP`.
 
 **1. Fixed typing lag** — every keystroke was re-rendering and re-parsing the entire chat history (markdown + syntax highlighting for every message), because the message list wasn't memoized. `MessageBubble` is now wrapped in `React.memo`, so typing in the input box no longer touches the message list at all.
 
